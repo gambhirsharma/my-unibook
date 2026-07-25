@@ -1,65 +1,122 @@
-import Image from "next/image";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { ListingCard, type ListingCardData } from "@/components/ListingCard";
 
-export default function Home() {
+type ListingRow = {
+  slug: string;
+  title: string;
+  price_cents: number;
+  price_type: "fixed" | "negotiable";
+  listing_type: "sale" | "donation";
+  views: number;
+  created_at: string;
+  universities: { name: string } | null;
+  listing_images: { storage_path: string; position: number }[];
+};
+
+export default async function Home() {
+  const supabase = await createClient();
+
+  const [{ data: universities }, { data: latest }] = await Promise.all([
+    supabase.from("universities").select("slug, name").order("name"),
+    supabase
+      .from("listings")
+      .select(
+        "slug, title, price_cents, price_type, listing_type, views, created_at, listing_images(storage_path, position), universities(name)"
+      )
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .order("position", { foreignTable: "listing_images", ascending: true })
+      .limit(8),
+  ]);
+
+  const listings = ((latest ?? []) as unknown as ListingRow[]).map(
+    (l): ListingCardData => ({
+      slug: l.slug,
+      title: l.title,
+      price_cents: l.price_cents,
+      price_type: l.price_type,
+      listing_type: l.listing_type,
+      views: l.views,
+      created_at: l.created_at,
+      universityName: l.universities?.name ?? null,
+      coverImagePath: l.listing_images[0]?.storage_path ?? null,
+    })
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div>
+      <section className="bg-brand-800 text-brand-50">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-6 px-6 py-20 text-center">
+          <h1 className="font-display text-4xl font-semibold sm:text-5xl">
+            Buy, Sell &amp; Donate University Books
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="max-w-xl text-brand-100">
+            MyUniBook connects students to trade textbooks and lecture notes with
+            others at their own university.
           </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Link
+              href="/listings"
+              className="rounded-full bg-brand-50 px-6 py-3 font-medium text-brand-800 hover:bg-white"
+            >
+              Browse Books
+            </Link>
+            <Link
+              href="/listings/new"
+              className="rounded-full border border-brand-100 px-6 py-3 font-medium text-brand-50 hover:bg-brand-700"
+            >
+              Sell a Book
+            </Link>
+            <Link
+              href="/donate/new"
+              className="rounded-full border border-brand-100 px-6 py-3 font-medium text-brand-50 hover:bg-brand-700"
+            >
+              Donate a Book
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 py-12">
+        <h2 className="font-display text-2xl font-semibold text-brand-800">Universities</h2>
+        <div className="mt-4 flex flex-wrap gap-3">
+          {(universities ?? []).map((u) => (
+            <Link
+              key={u.slug}
+              href={`/universities/${u.slug}`}
+              className="rounded-full border border-brand-300 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100"
+            >
+              {u.name}
+            </Link>
+          ))}
         </div>
-      </main>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 py-12">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-2xl font-semibold text-brand-800">Latest Books</h2>
+          <Link href="/listings" className="text-sm font-medium text-brand-600 hover:underline">
+            View all books
+          </Link>
+        </div>
+
+        {listings.length === 0 ? (
+          <p className="mt-8 text-brand-600">
+            No listings yet.{" "}
+            <Link href="/listings/new" className="underline">
+              Be the first to sell a book
+            </Link>
+            .
+          </p>
+        ) : (
+          <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {listings.map((listing) => (
+              <ListingCard key={listing.slug} listing={listing} />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
